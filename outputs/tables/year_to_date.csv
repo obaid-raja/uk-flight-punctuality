@@ -1,0 +1,5 @@
+year,months,flights,on_time_pct,avg_delay_mins,cancelled_pct,over_1h_late_pct,over_3h_late_pct
+2023,Jan to Sep,1380861.0,62.65,21.8,1.8,9.23,0.89
+2024,Jan to Sep,1452256.0,65.75,19.3,1.36,7.89,0.71
+2025,Jan to Sep,1470444.0,71.99,15.5,1.04,5.97,0.57
+2026,Jan to Sep,1491525.0,72.01,16.0,1.32,6.55,0.62
