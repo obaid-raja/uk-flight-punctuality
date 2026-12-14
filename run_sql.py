@@ -39,7 +39,7 @@ def main():
         res[name] = db.run_file(con, f)
         res[name].to_csv(TABLES / f"{name}.csv", index=False)
 
-    # the clean table, saved for later work
+    # the clean table, for the app (which runs its own SQL on it with DuckDB)
     db.FLIGHTS_PARQUET.parent.mkdir(parents=True, exist_ok=True)
     con.execute(f"COPY (SELECT * EXCLUDE (pct_total) FROM flights ORDER BY month, airport) "
                 f"TO '{db.FLIGHTS_PARQUET.as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
@@ -49,6 +49,9 @@ def main():
     ytd = res["year_to_date"].set_index("year")
     ap_ = res["airports"]
     al = res["airlines"].set_index("airline")
+    lf = res["like_for_like"].set_index("airline")
+    sr = res["summer_routes"]
+    ct = res["countries"].set_index("country")
     y0, y1 = ytd.index.min(), ytd.index.max()
     headline = {
         "data_from": str(first), "data_to": str(latest), "rows": int(n_rows),
@@ -65,12 +68,23 @@ def main():
         "gatwick_pct": float(ap_.set_index("airport").loc["GATWICK", "on_time_pct"]),
         **{f"{k}_pct": float(al.loc[v, "on_time_pct"]) for k, v in
            [("easyjet", "easyJet"), ("ryanair", "Ryanair"), ("ba", "British Airways")]},
+        **{f"{k}_gap": float(lf.loc[v, "gap_vs_rivals_pts"]) for k, v in
+           [("easyjet", "easyJet"), ("ryanair", "Ryanair"), ("ba", "British Airways")]},
+        **{f"{k}_shared": float(lf.loc[v, "share_on_shared_routes_pct"]) for k, v in
+           [("easyjet", "easyJet"), ("ryanair", "Ryanair"), ("ba", "British Airways")]},
+        "worst_route": f"{sr.iloc[0]['airport'].title()} to {sr.iloc[0]['destination'].title()}",
+        "worst_route_pct": float(sr.iloc[0]["on_time_pct"]), "busy_summer_routes": int(len(sr)),
+        "summer_routes_under_50": int((sr["on_time_pct"] < 50).sum()),
+        "greece_pct": float(ct.loc["GREECE", "on_time_pct"]), "uk_domestic_pct": float(ct.loc["UNITED KINGDOM", "on_time_pct"]),
         **{k: (int(v) if float(v).is_integer() else float(v)) for k, v in rec.items()},
     }
     (TABLES / "headline_numbers.json").write_text(json.dumps(headline, indent=2), encoding="utf-8")
 
     G.seasonality(res["seasonality"], FIGS / "1_seasonality.png")
     G.airports(ap_, FIGS / "2_airports.png")
+    G.like_for_like(res["like_for_like"], res["airlines"], FIGS / "3_like_for_like.png")
+    G.summer_routes(sr, FIGS / "4_summer_routes.png")
+    G.countries(res["countries"], FIGS / "5_countries.png")
     print(json.dumps(headline, indent=2))
 
 
